@@ -72,11 +72,13 @@ export const remove = mutation({
   },
 });
 
+/** Saves the order of all apps, and the new group of one dragged to another section. */
 export const reorder = mutation({
-  args: { ids: v.array(v.id("apps")) },
-  handler: async (ctx, { ids }) => {
+  args: { ids: v.array(v.id("apps")), moved: v.optional(v.object({ id: v.id("apps"), group: v.string() })) },
+  handler: async (ctx, { ids, moved }) => {
     await requireEditor(ctx);
     await Promise.all(ids.map((id, i) => ctx.db.patch(id, { order: i + 1 })));
+    if (moved) await ctx.db.patch(moved.id, { group: moved.group });
   },
 });
 

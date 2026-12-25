@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
-import { ArrowDown, ArrowUp, Code, Globe, Lock, Monitor, Pencil, Smartphone, type LucideIcon } from "lucide-react";
-import { useState } from "react";
+import { Code, Globe, Lock, Monitor, Pencil, Smartphone, type LucideIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import type { Doc } from "@convex/_generated/dataModel";
 import { IconButton } from "@/components/IconButton";
 import { Badge } from "@/components/ui/badge";
@@ -12,9 +12,11 @@ type Props = {
   app: Doc<"apps">;
   status: AppStatus | undefined;
   stale: boolean;
-  editing: boolean;
-  onEdit: () => void;
-  onMove: (dir: -1 | 1) => void;
+  /** Fade in and glide to a new place. Off in edit mode, where dnd-kit moves the cards. */
+  animated?: boolean;
+  /** Edit mode only: the drag handle and what the pencil does. */
+  handle?: ReactNode;
+  onEdit?: () => void;
 };
 
 function StatusDot({ status, stale }: { status: AppStatus | undefined; stale: boolean }) {
@@ -42,7 +44,7 @@ const PLATFORMS: { key: "web" | "android" | "desktop" | "repo"; label: string; i
   { key: "repo", label: "Source", icon: Code, color: "bg-amber-400/15 text-amber-300 hover:bg-amber-400/30" },
 ];
 
-export function AppCard({ app, status, stale, editing, onEdit, onMove }: Props) {
+export function AppCard({ app, status, stale, animated = true, handle, onEdit }: Props) {
   const [iconIndex, setIconIndex] = useState(0);
   // Wait for the status check before fetching favicons, and skip them on 401
   // (Basic Auth) sites, where the request would trigger the browser's sign-in prompt.
@@ -50,7 +52,7 @@ export function AppCard({ app, status, stale, editing, onEdit, onMove }: Props) 
   const icon = iconCandidates(app.web, app.icon, status !== undefined && status.code !== 401)[iconIndex];
 
   return (
-    <motion.div layout initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="group relative min-w-0">
+    <motion.div layout={animated} initial={animated && { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="group relative min-w-0">
       <a
         href={primaryLink(app)}
         target="_blank"
@@ -103,11 +105,10 @@ export function AppCard({ app, status, stale, editing, onEdit, onMove }: Props) 
         ))}
       </div>
 
-      {editing && (
+      {(handle || onEdit) && (
         <div className="absolute -top-2.5 right-2 flex gap-1">
-          <IconButton label={`Move ${app.name} up`} variant="outline" size="icon-xs" className="bg-popover" onClick={() => onMove(-1)}><ArrowUp /></IconButton>
-          <IconButton label={`Move ${app.name} down`} variant="outline" size="icon-xs" className="bg-popover" onClick={() => onMove(1)}><ArrowDown /></IconButton>
-          <IconButton label={`Edit ${app.name}`} variant="outline" size="icon-xs" className="bg-popover" onClick={onEdit}><Pencil /></IconButton>
+          {handle}
+          {onEdit && <IconButton label={`Edit ${app.name}`} variant="outline" size="icon-xs" className="bg-popover" onClick={onEdit}><Pencil /></IconButton>}
         </div>
       )}
     </motion.div>

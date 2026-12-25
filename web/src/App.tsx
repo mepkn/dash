@@ -1,18 +1,21 @@
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation, useQuery } from "convex/react";
 import { LockOpen, Plus, Search } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api } from "@convex/_generated/api";
-import type { Doc, Id } from "@convex/_generated/dataModel";
+import type { Doc } from "@convex/_generated/dataModel";
 import { AppCard } from "@/components/AppCard";
 import { AppDialog } from "@/components/AppDialog";
 import { IconButton } from "@/components/IconButton";
+import { SectionHeading } from "@/components/SectionHeading";
+import { SortableSections } from "@/components/SortableSections";
 import { StatsStrip } from "@/components/StatsStrip";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
 import { EditGate } from "@/components/EditGate";
 import { isEditRoute } from "@/lib/route";
 import { useLive, type Stats, type Status } from "@/lib/live";
+import { applyMove } from "@/lib/reorder";
 import { groupBy, hostname, primaryLink } from "@/lib/utils";
 
 // live.py runs every minute; older than this means the cron stopped.
@@ -43,7 +46,10 @@ function Dashboard({ canEdit }: { canEdit: boolean }) {
   const status = useLive<Status>("status.json");
   const stats = useLive<Stats>("stats.json");
   const { signOut } = useAuthActions();
-  const reorder = useMutation(api.apps.reorder);
+  const reorder = useMutation(api.apps.reorder).withOptimisticUpdate((store, move) => {
+    const current = store.getQuery(api.apps.list, {});
+    if (current) store.setQuery(api.apps.list, {}, applyMove(current, move));
+  });
   const now = useClock();
 
   const [query, setQuery] = useState("");
@@ -73,15 +79,17 @@ function Dashboard({ canEdit }: { canEdit: boolean }) {
   const upCount = apps?.filter((a) => status?.apps[a._id]?.up).length ?? 0;
   const webCount = apps?.filter((a) => a.web).length ?? 0;
 
-  const move = (id: Id<"apps">, dir: -1 | 1) => {
-    if (!apps) return;
-    const ids = apps.map((a) => a._id);
-    const i = ids.indexOf(id);
-    const j = i + dir;
-    if (j < 0 || j >= ids.length) return;
-    [ids[i], ids[j]] = [ids[j], ids[i]];
-    reorder({ ids });
-  };
+  const renderCard = (app: Doc<"apps">, handle?: ReactNode) => (
+    <AppCard
+      key={app._id}
+      app={app}
+      status={app.web ? status?.apps[app._id] : undefined}
+      stale={stale}
+      animated={!canEdit}
+      handle={handle}
+      onEdit={canEdit ? () => setEditing(app) : undefined}
+    />
+  );
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-12">
@@ -143,28 +151,17 @@ function Dashboard({ canEdit }: { canEdit: boolean }) {
           <p className="text-sm text-muted-foreground">No apps yet. {canEdit && "Add one with +."}</p>
         )}
         {apps && apps.length > 0 && filtered.length === 0 && <p className="text-sm text-muted-foreground">Nothing matches “{query}”.</p>}
-        {groups.map(([group, items]) => (
-          <section key={group}>
-            <h2 className="mb-3 flex items-center gap-3 font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground">
-              {/* Counts the cards shown, so visitors never see private apps counted. */}
-              <span>{group} <span className="text-muted-foreground/60">({items.length})</span></span>
-              <span className="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent" />
-            </h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((app) => (
-                <AppCard
-                  key={app._id}
-                  app={app}
-                  status={app.web ? status?.apps[app._id] : undefined}
-                  stale={stale}
-                  editing={canEdit}
-                  onEdit={() => setEditing(app)}
-                  onMove={(dir) => move(app._id, dir)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
+        {/* No dragging while searching: only some cards are shown, so a new order would be ambiguous. */}
+        {canEdit && apps && !query.trim() ? (
+          <SortableSections apps={apps} groups={groups} renderCard={renderCard} onMove={(move) => void reorder(move)} />
+        ) : (
+          groups.map(([group, items]) => (
+            <section key={group}>
+              <SectionHeading group={group} count={items.length} />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">{items.map((app) => renderCard(app))}</div>
+            </section>
+          ))
+        )}
       </main>
 
       <AppDialog

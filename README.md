@@ -15,12 +15,14 @@ fast it answered, under a strip of live CPU, memory, disk and uptime.
 - Search: `/` to focus, Enter opens the first match, Esc clears.
 - Edit mode at `/edit`: sign in with an email on `ALLOWED_EMAILS` to add, edit, delete and
   reorder apps. `/` is the read-only dashboard for everyone; nothing on it links to `/edit`.
+  Drag a card by its handle to move it, also into another section, or drag a section by the handle
+  next to its name. Handles also work from the keyboard (Space, arrows, Space) and are hidden while searching.
   Sign-up sends a 6-digit code by email to verify the address; "Forgot password?" resets the
   password with a code too.
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Base UI) · Framer Motion · Convex + `@convex-dev/auth` (Password) · Vitest, plus a
+React 19 · TypeScript · Vite · Tailwind CSS v4 · shadcn/ui (Base UI) · Framer Motion · dnd-kit · Convex + `@convex-dev/auth` (Password) · Vitest, plus a
 standard-library Python script on the VPS for monitoring.
 
 ## Development
@@ -44,7 +46,7 @@ cd ../web && npm install && npm run dev   # in a second terminal
 |---|---|
 | `npm run dev` (`web/`) | Dev server at http://localhost:5173 |
 | `npm run build` (`web/`) | Typecheck and production build into `web/dist/` |
-| `npm run check` (`web/`) | Typecheck, lint and tests (Vitest: URL, icon, uptime and grouping helpers) |
+| `npm run check` (`web/`) | Typecheck, lint and tests (Vitest: URL, icon, uptime, grouping and reorder helpers) |
 | `npm run dev` (`backend/`) | Local Convex backend and function hot-reload |
 | `npm run setup:auth` (`backend/`) | Generate and set `JWT_PRIVATE_KEY` + `JWKS` |
 | `npm run check` (`backend/`) | Typecheck and lint |
